@@ -1,0 +1,10 @@
+#+title: Crafting Interpreters
+
+* Notes
+The Java implementation of the Lox language from the book uses imperative/OOP
+practices; my Common Lisp version takes a different approach, closer to an
+applicative one. For example, the original version modifies object state using
+functions like =advance()=, or ones that look at object state like =isAtEnd()=.
+In my implementation, instead of using global dynamic variables and mutating
+global state, I instead pass around stateful objects (scanner, stream) as variables.
+
