@@ -1,5 +1,4 @@
 #+title: Crafting an Interpreter in Common Lisp
 
-* Crafting an Interpreter in Common Lisp
 This is my (handwritten) implementation of the Lox programming language from the
 book [[https://craftinginterpreters.com/][Crafting Interpreters]], written in Common Lisp.
