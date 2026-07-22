@@ -66,7 +66,6 @@
                           :less-equal
                           :less))
     (#\SLASH (slash-or-comment stream))
-    (#\DOUBLE-QUOTE_MARK)
     (#\NEWLINE
      (incf (scanner-line scanner))
      nil)
