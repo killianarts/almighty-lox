@@ -13,4 +13,10 @@
                 ((:file "errors")
                  (:file "tokens")
                  (:file "scanner")
-                 (:file "lox")))))
+                 (:file "main")
+                 (:file "package")))))
+
+(defsystem "lox/test"
+  :depends-on ("lox")
+  :components ((:module "t"
+                :components ((:file "test")))))

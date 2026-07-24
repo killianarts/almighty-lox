@@ -53,11 +53,3 @@
 
 (defun eof (&optional (line 1))
   (list (make-token :eof "" nil line)))
-
-
-
-(let ((test-string "This, is== !=A-test*string!"))
-  (with-input-from-string (s test-string)
-    (loop :for c := (read-char s nil nil)
-          :while c
-          :do (print c))))

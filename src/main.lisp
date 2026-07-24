@@ -1,9 +1,10 @@
-(defpackage #:lox
+(defpackage #:lox/main
   (:use #:cl)
-  (:local-nicknames (#:scanner #:lox/scanner))
+  (:local-nicknames (#:scanner #:lox/scanner)
+                    (#:errors #:lox/errors))
   (:export
    #:main))
-(in-package #:lox)
+(in-package #:lox/main)
 
 (defun main ()
   (let ((args (uiop:command-line-arguments)))
@@ -15,11 +16,10 @@
 
 (defun run-file (path)
   "Run file input."
-  (handle-case
-   (with-open-file (s path :direction :input :if-does-not-exist :create)
-     (run s))
-   (when *had-error*
-     (return-from run-file))))
+  (with-open-file (s path :direction :input :if-does-not-exist :create)
+    (run s)
+    (when errors:*had-error*
+      (return-from run-file))))
 
 (defun run-prompt ()
   "Run REPL input."

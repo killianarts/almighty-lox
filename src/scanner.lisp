@@ -18,15 +18,15 @@
    (tokens  :initarg :tokens    :accessor scanner-tokens :initform '())
    (start   :initarg :start     :accessor scanner-start)
    (current :initarg :current   :accessor scanner-current)
-   (line    :initarg :line      :accessor scanner-line)))
+   (line    :initarg :line      :accessor scanner-line :initform 0)))
 
 (defun scan-tokens (characters scanner)
   (with-input-from-string (stream characters)
     (loop :for character := (read-char stream nil nil)
           :while character
-          :for type := (scan-token stream character)
+          :for (type value) := (scan-token stream character scanner)
           :if (and type (not (eql :error type)))
-            :collect (tokens:make-token type character nil nil) :into tokens
+            :collect (tokens:make-token type value nil nil) :into tokens
           :end
           :finally
              (setf (scanner-tokens scanner)
@@ -41,38 +41,41 @@
       t)))
 
 
-(defun scan-token (stream character)
+(defun scan-token (stream character scanner)
   (case character
-    (#\LEFT_PARENTHESIS :left-paren)
-    (#\RIGHT_PARENTHESIS :right-paren)
-    (#\LEFT_CURLY_BRACKET :left-brace)
-    (#\RIGHT_CURLY_BRACKET :right-brace)
-    (#\COMMA :comma)
-    (#\PERIOD :dot)
-    (#\HYPHEN-MINUS :minus)
-    (#\PLUS_SIGN :plus)
-    (#\SEMICOLON :semicolon)
-    (#\ASTERISK :star)
+    (#\LEFT_PARENTHESIS (list :left-paren character))
+    (#\RIGHT_PARENTHESIS (list :right-paren character))
+    (#\LEFT_CURLY_BRACKET (list :left-brace character))
+    (#\RIGHT_CURLY_BRACKET (list :right-brace character))
+    (#\COMMA (list :comma character))
+    (#\PERIOD (list :dot character))
+    (#\HYPHEN-MINUS (list :minus character))
+    (#\PLUS_SIGN (list :plus character))
+    (#\SEMICOLON (list :semicolon character))
+    (#\ASTERISK (list :star character))
     (#\EXCLAMATION_MARK (if (match-next stream #\EQUALS_SIGN)
-                            :bang-equal
-                            :bang))
+                            (list :bang-equal character)
+                            (list :bang character)))
     (#\EQUALS_SIGN (if (match-next stream #\EQUALS_SIGN)
-                       :equal-equal
-                       :equal))
+                       (list :equal-equal character)
+                       (list :equal character)))
     (#\GREATER-THAN_SIGN (if (match-next stream #\EQUALS_SIGN)
-                             :greater-equal
-                             :greater))
+                             (list :greater-equal character)
+                             (list :greater character)))
     (#\LESS-THAN_SIGN (if (match-next stream #\EQUALS_SIGN)
-                          :less-equal
-                          :less))
+                          (list :less-equal character)
+                          (list :less character)))
     (#\SLASH (slash-or-comment stream))
+    (#\QUOTATION_MARK (consume-string stream scanner))
     (#\NEWLINE
      (incf (scanner-line scanner))
      nil)
     (#\SPACE nil)
     (otherwise
-     (errors:lox-error "" (format nil "~a is not a valid token." character))
-     :error)))
+     (cond ((digit-char-p character)
+            (consume-number stream scanner))
+           (t
+            (list :error (errors:lox-error "" (format nil "~a is not a valid token." character))))))))
 
 
 (defun slash-or-comment (stream)
@@ -89,6 +92,48 @@ the characters until the newline and return nil. Otherwise, return `:slash'."
                   :do (return-from outer))
     :else
       :return :slash))
+
+(defun consume-string (stream scanner)
+  ;; We need to go back and get the position of the first quote.
+  (let ((string-start (file-position stream))
+        (empty-string (match-next stream #\QUOTATION_MARK)))
+    (cond (empty-string
+           (list :string ""))
+          ((null (peek-char #\QUOTATION_MARK stream nil nil))
+           (list :error
+                 (errors:lox-error "" "EOF!")))
+          (t
+           (loop
+             :for c := (read-char stream nil :eof)
+             :while c
+             :if (char= c #\QUOTATION_MARK)
+               :do (let ((string-end (1- (file-position stream))))
+                     (return-from consume-string (list :string (subseq (scanner-source scanner)
+                                                                       string-start
+                                                                       string-end))))
+             :end
+             :if (char= c #\Newline)
+               :do (incf (scanner-line scanner))
+             :end)))))
+
+(defun consume-number (stream scanner)
+  (let ((number-start (1- (file-position stream))))
+    (loop :for n := (read-char stream nil nil)
+          :if (or (null n) (and (not (char= n #\PERIOD)) (not (digit-char-p n))))
+            :do
+               (let* ((number-end (print (file-position stream)))
+                      (n-as-string (subseq (scanner-source scanner)
+                                           number-start
+                                           number-end)))
+                 (return-from consume-number (list :number
+                                                   (if (find #\. n-as-string)
+                                                       (read-from-string n-as-string)
+                                                       (parse-integer n-as-string))))))))
+
+#+nil
+(let ((str  "Dude. \"Dude.\" "))
+  (with-input-from-string (s str)
+    (scan-tokens str (make-instance 'scanner :source str))))
 
 #+nil
 (defparameter *test-string* "(Here {are}) SOME *** really, neat-o tokens. Bang! Bang!=Bang!=
