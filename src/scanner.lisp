@@ -74,6 +74,8 @@
     (otherwise
      (cond ((digit-char-p character)
             (consume-number stream scanner))
+           ((alpha-or-underscore-p character)
+            (consume-identifier stream scanner))
            (t
             (list :error (errors:lox-error "" (format nil "~a is not a valid token." character))))))))
 
@@ -121,27 +123,55 @@ the characters until the newline and return nil. Otherwise, return `:slash'."
     (loop :for n := (read-char stream nil nil)
           :if (or (null n) (and (not (char= n #\PERIOD)) (not (digit-char-p n))))
             :do
-               (let* ((number-end (print (file-position stream)))
-                      (n-as-string (subseq (scanner-source scanner)
-                                           number-start
-                                           number-end)))
+               (let* ((number-end (file-position stream))
+                      (n-as-string (subseq (scanner-source scanner) number-start number-end)))
                  (return-from consume-number (list :number
                                                    (if (find #\. n-as-string)
                                                        (read-from-string n-as-string)
                                                        (parse-integer n-as-string))))))))
 
-#+nil
-(let ((str  "Dude. \"Dude.\" "))
-  (with-input-from-string (s str)
-    (scan-tokens str (make-instance 'scanner :source str))))
+(defun alpha-or-underscore-p (character)
+  (or (alpha-char-p character) (eql character #\LOW_LINE)))
 
-#+nil
-(defparameter *test-string* "(Here {are}) SOME *** really, neat-o tokens. Bang! Bang!=Bang!=
-// This is a comment.
-This, is. on*a**new line.")
+(defun consume-identifier (stream scanner)
+  (let ((token-start (1- (file-position stream))))
+    (loop :for c := (read-char stream nil nil)
+          :while c
+          :if (let ((next (peek-char nil stream nil nil)))
+                (or (not next) (not (alphanumericp (peek-char nil stream nil nil))))) 
+            :do (let* ((token-end (file-position stream))
+                       (token (subseq (scanner-source scanner) token-start token-end))
+                       (lox-keyword (get-lox-keyword token)))
+                  (if lox-keyword
+                      (return-from consume-identifier (list lox-keyword token))
+                      (return-from consume-identifier (list :identifier token)))))))
 
-#+nil
-(let ((scanner (make-instance 'scanner)))
-  (scan-tokens *test-string* scanner)
-  (scanner-tokens scanner))
+(defparameter *lox-keywords* '(("and"    :and)
+                               ("class"  :class)
+                               ("else"   :else)
+                               ("false"  :false)
+                               ("for"    :for)
+                               ("fun"    :fun)
+                               ("if"     :if)
+                               ("nil"    :nil)
+                               ("or"     :or)
+                               ("print"  :print)
+                               ("return" :return)
+                               ("super"  :super)
+                               ("this"   :this)
+                               ("true"   :true)
+                               ("var"    :var)
+                               ("while"  :while)))
 
+(defparameter *lox-keyword-map* (let ((hash (make-hash-table :test #'equalp)))
+                                  (loop :for (key value) :in *lox-keywords* :by #'cddr
+                                        :do (setf (gethash key hash) value)
+                                        :finally (return hash))))
+(loop :for (key value) :in *lox-keywords* :by #'cddr
+      :do (setf (gethash key hash) value)
+      :finally (return hash))
+
+(defun get-lox-keyword (key)
+  (gethash key *lox-keyword-map*))
+
+(get-lox-keyword "super")

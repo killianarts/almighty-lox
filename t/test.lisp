@@ -19,21 +19,10 @@
 #+nil
 (test-scanning-integers)
 
+(defun test-scanning-identifiers ()
+  (let* ((test-identifiers "these are some super fun identifiers")
+         (scanner (make-instance 'scanner :source test-identifiers)))
+    (scan-tokens test-identifiers scanner)))
 
-(let* ((n #\5)
-       (parsed (or (digit-char-p n) (null n))))
-  (if (or (null n) (and (not (char= n #\PERIOD)) (not (digit-char-p n))))
-      'hello
-      'goodbye))
-
-(parse-integer "12345.06" :junk-allowed t)
 #+nil
-(let ((str "Dude."))
-  (with-input-from-string (s str)
-    (read-char s)
-    (read-char s)
-    (read-char s)
-    (read-char s)
-    (read-char s)
-    (null (read-char s nil nil))))
-
+(test-scanning-identifiers)
