@@ -20,9 +20,29 @@
 (test-scanning-integers)
 
 (defun test-scanning-identifiers ()
-  (let* ((test-identifiers "these are some super fun identifiers")
+  (let* ((test-identifiers " I I like these are some super fun identifiers I like")
          (scanner (make-instance 'scanner :source test-identifiers)))
     (scan-tokens test-identifiers scanner)))
 
 #+nil
 (test-scanning-identifiers)
+
+(defun test-ast ()
+  (let ((expression (make-binary :left (make-unary :operator (make-token :minus "-" nil 1)
+                                                   :right (make-literal :value "123"))
+                                 :operator (make-token :star "*" nil 1)
+                                 :right (make-grouping :expression (make-literal :value "45.67")))))
+    (print-expression expression)))
+
+#+nil
+(test-ast)
+
+(defun test-parser ()
+  (let* ((source "-123 * 45.67")
+         (scanner (make-instance 'scanner :source source))
+         (*tokens* (scan-tokens source scanner))
+         (expression (parse-expression *tokens*)))
+    (print-expression expression)))
+
+#+nil
+(test-parser)

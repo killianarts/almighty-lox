@@ -1,6 +1,6 @@
 #+title: Crafting Interpreters
 
-* Notes
+* Imperative vs. Applicative
 The Java implementation of the Lox language from the book uses imperative/OOP
 practices; my Common Lisp version takes a different approach, closer to an
 applicative one. For example, the original version modifies object state using
@@ -8,3 +8,133 @@ functions like =advance()=, or ones that look at object state like =isAtEnd()=.
 In my implementation, instead of using global dynamic variables and mutating
 global state, I instead pass around stateful objects (scanner, stream) as variables.
 
+* Scanning
+For scanning numbers and identifiers/keywords, the book uses the pattern
+peek-then-advance. I initially tried the same approach with
+=consume-identifier=:
+
+#+begin_src lisp
+(defun consume-identifier (stream scanner)
+  (let ((token-start (1- (file-position stream))))
+    (loop :for c := (peek-char nil stream nil nil) ; first peek
+          :if (and c (alphanumericp c))
+            :do (read-line stream nil nil)       ; while it's the kind of 
+          :else 
+            :do (let* ((token-end (file-position stream))
+                       (token (subseq (scanner-source scanner) token-start token-end))
+                       (lox-keyword (get-lox-keyword token)))
+                  (if lox-keyword
+                      (return-from consume-identifier (list lox-keyword token))
+                      (return-from consume-identifier (list :identifier token)))))))
+#+end_src
+
+Tested like this:
+
+#+begin_src lisp
+(defun test-scanning-identifiers ()
+  (let* ((test-identifiers "these are some super fun identifiers")
+         (scanner (make-instance 'scanner :source test-identifiers)))
+    (scan-tokens test-identifiers scanner)))
+#+end_src
+
+It would just return the full string and call it an identifier. Instead, I do
+this to make it work:
+
+#+begin_src lisp
+(defun consume-identifier (stream scanner)
+  (let ((token-start (1- (file-position stream))))
+    ;; If an identifier is one-character long, this `if' will catch the space
+    ;; after it before read-char consumes the space.
+    (if (alphanumericp (peek-char nil stream nil nil))
+        (loop :for c := (read-char stream nil nil)
+              :while c
+              :if (let ((next (peek-char nil stream nil nil)))
+                    (or (not next) (not (alphanumericp (peek-char nil stream nil nil))))) 
+                :do (let* ((token-end (file-position stream))
+                           (token (subseq (scanner-source scanner) token-start token-end))
+                           (lox-keyword (get-lox-keyword token)))
+                      (if lox-keyword
+                          (return-from consume-identifier (list lox-keyword token))
+                          (return-from consume-identifier (list :identifier token)))))
+        (list :identifier (subseq (scanner-source scanner) token-start (1+ token-start))))))
+#+end_src
+
+We peek only the first character to make sure there's an alphanumeric there
+before continuing.
+
+* AST
+For the AST, Nystrom uses Java's classes, but doesn't create any methods. He writes:
+
+#+begin_quote
+You’ll note that, much like the Token class, there aren’t any methods here. It’s a dumb structure. Nicely typed, but merely a bag of data. This feels strange in an object-oriented language like Java. Shouldn’t the class do stuff?
+
+The problem is that these tree classes aren’t owned by any single domain. Should they have methods for parsing since that’s where the trees are created? Or interpreting since that’s where they are consumed? Trees span the border between those territories, which means they are really owned by neither.
+#+end_quote
+
+Lisp generic functions actually work on both classes and structs, and classes
+don't "hold" methods anyway (he even acknowledges that in the next paragraph).
+I'm used to using classes, but I want to try structs so I'll be using structs.
+He also uses inheritance, but I'll avoid inheritance entirely.
+
+In the end, the ast chapter was mostly useless because it was mostly designed to
+work around Java-specific problems (Java's OOP model). In Lisp it is as simple
+as simple stuctures and a generic function.
+
+* Parsing
+The parsing chapter uses typical imperative programming techniques. I adopted
+them for the first pass implementation of the parser.
+
+I had a few bugs that Grok helped with. Probably the most important one was one
+that was born from my not understanding the Java code well enough. When making a
+token with the scanner, I was only constructing tokens with partial information.
+The offending code:
+
+#+begin_src lisp
+(defun scan-tokens (characters scanner)
+  (with-input-from-string (stream characters)
+    (loop :for character := (read-char stream nil nil)
+          :while character
+          :for (type value) := (scan-token stream character scanner)
+          :if (and type (not (eql :error type)))
+            :collect (tokens:make-token type value nil nil) :into tokens
+          :end
+          :finally
+             (setf (scanner-tokens scanner)
+                   (append tokens (tokens:eof)))
+             (return (scanner-tokens scanner)))))
+#+end_src
+
+=scan-token= here is only returning a type (keywords like =:string=, =:number=,
+=:plus=, etc.), a "value" (like "This is the string", "123", =nil=, etc.). The
+original Java code makes it clear that the token needs to be completly constructed.
+
+#+begin_src java
+class Token {
+    final TokenType type;
+    final String lexeme;
+    final Object literal;
+    final int line; 
+    // Here
+    Token(TokenType type, String lexeme, Object literal, int line) {
+        this.type = type;
+        this.lexeme = lexeme;
+        this.literal = literal;
+        this.line = line;
+    }
+
+    public String toString() {
+        return type + " " + lexeme + " " + literal;
+    }
+}
+// Later...
+private void addToken(TokenType type, Object literal) {
+    String text = source.substring(start, current);
+    tokens.add(new Token(type, text, literal, line));
+}
+#+end_src
+
+The OOP model is different in Lisp, and I'm avoiding using OOP anyway, so when I
+modeled the code using a more "functional" style I lost some information.
+
+The fix was to make =scan-token= return the =type=, =lexeme=, =literal=, and
+=line= and then pass them to =tokens:make-token=.

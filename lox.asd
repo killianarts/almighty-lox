@@ -13,6 +13,8 @@
                 ((:file "errors")
                  (:file "tokens")
                  (:file "scanner")
+                 (:file "ast")
+                 (:file "parser")
                  (:file "main")
                  (:file "package")))))
 

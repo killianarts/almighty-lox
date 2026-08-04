@@ -23,6 +23,36 @@
                 #:report
                 #:*lox-errors*
                 #:*had-error*)
+  (:import-from #:lox/ast
+                #:print-expression
+                #:binary
+                #:make-binary
+                #:binary-p
+                #:copy-binary
+                #:binary-left
+                #:binary-operator
+                #:binary-right
+                #:grouping
+                #:make-grouping
+                #:grouping-p
+                #:copy-grouping
+                #:grouping-expression
+                #:literal
+                #:make-literal
+                #:literal-p
+                #:copy-literal
+                #:literal-value
+                #:unary
+                #:make-unary
+                #:unary-p
+                #:copy-unary
+                #:unary-operator
+                #:unary-right
+                #:parenthesize)
+  (:import-from #:lox/parser
+                #:parse-expression
+                #:*tokens*
+                #:peek)
   (:export
    ;; Main
    #:main
@@ -46,6 +76,37 @@
    #:lox-error
    #:report
    #:*lox-errors*
-   #:*had-error*))
+   #:*had-error*
+   ;; AST
+   #:print-expression
+   #:binary
+   #:make-binary
+   #:binary-p
+   #:copy-binary
+   #:binary-left
+   #:binary-operator
+   #:binary-right
+   #:grouping
+   #:make-grouping
+   #:grouping-p
+   #:copy-grouping
+   #:grouping-expression
+   #:literal
+   #:make-literal
+   #:literal-p
+   #:copy-literal
+   #:literal-value
+   #:unary
+   #:make-unary
+   #:unary-p
+   #:copy-unary
+   #:unary-operator
+   #:unary-right
+   #:parenthesize
+   ;;Parser
+   #:parse-expression
+   #:*tokens*
+   #:peek
+   ))
 
 (in-package #:lox)

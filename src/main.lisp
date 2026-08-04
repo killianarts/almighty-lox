@@ -1,7 +1,10 @@
 (defpackage #:lox/main
   (:use #:cl)
   (:local-nicknames (#:scanner #:lox/scanner)
-                    (#:errors #:lox/errors))
+                    (#:errors #:lox/errors)
+                    (#:tokens #:lox/tokens)
+                    (#:parser #:lox/parser)
+                    (#:ast #:lox/ast))
   (:export
    #:main))
 (in-package #:lox/main)
@@ -29,6 +32,9 @@
 
 (defun run (source)
   "Interpret either a file or REPL input."
-  (let* ((scanner (make-instance 'scanner:scanner))
-         (tokens (scanner:scan-tokens source scanner)))
-    (format t "~{~a~%~}" tokens)))
+  (let* ((scanner (make-instance 'scanner:scanner :source source))
+         (parser:*tokens* (scanner:scan-tokens source scanner))
+         (expression (parser:parse-expression parser:*tokens*)))
+    (when errors:*had-error*
+      (return-from run))
+    (ast:print-expression expression)))

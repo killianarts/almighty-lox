@@ -20,3 +20,4 @@
 (defun report (line location message)
   (setf *had-error* t)
   (format nil "~&Error on line ~s. Location: ~s. ~s.~%" line location message))
+
